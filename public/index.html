@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Midnight Drift &amp; Drag 3D — Multiplayer</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, #1e1b4b 0%, #050811 70%);
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .game-shell {
+      width: 100%;
+      max-width: 940px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #334155;
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 0 48px rgba(56, 189, 248, 0.2), 0 24px 48px rgba(0, 0, 0, 0.75);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hud-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .brand h1 {
+      font-size: 1.12rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      background: linear-gradient(90deg, #fb923c, #f472b6, #22d3ee);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand p {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .stats-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .pill {
+      background: #090d16;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .pill.p1 {
+      border-color: #ea580c;
+      color: #fb923c;
+    }
+
+    .pill.p2 {
+      border-color: #16a34a;
+      color: #4ade80;
+    }
+
+    button {
+      background: #1f2937;
+      color: #f8fafc;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.77rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.1s ease;
+      user-select: none;
+      touch-action: manipulation;
+    }
+
+    button:hover {
+      background: #374151;
+    }
+
+    button:active {
+      transform: scale(0.96);
+    }
+
+    .drag-btn {
+      background: linear-gradient(135deg, #ea580c, #c2410c);
+      border-color: #fb923c;
+      color: #fff7ed;
+    }
+
+    .drift-battle-btn {
+      background: linear-gradient(135deg, #db2777, #9d174d);
+      border-color: #f472b6;
+      color: #fdf2f8;
+    }
+
+    .police-btn {
+      background: linear-gradient(135deg, #2563eb, #b91c1c);
+      border-color: #60a5fa;
+      color: #f8fafc;
+    }
+
+    .garage-btn {
+      background: linear-gradient(135deg, #0284c7, #0369a1);
+      border-color: #38bdf8;
+      color: #f0f9ff;
+    }
+
+    .canvas-wrap {
+      width: 100%;
+      height: 440px;
+      background: #050811;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #threeContainer {
+      width: 100%;
+      height: 100%;
+    }
+
+    #miniMapCanvas {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 100px;
+      height: 100px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      pointer-events: none;
+      opacity: 0.92;
+    }
+
+    .zone-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(9, 13, 22, 0.85);
+      border: 1px solid #38bdf8;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: #e0f2fe;
+      pointer-events: none;
+    }
+
+    .timer-badge {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(157, 23, 77, 0.92);
+      border: 1px solid #f472b6;
+      border-radius: 999px;
+      padding: 5px 14px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: #fdf2f8;
+      display: none;
+      pointer-events: none;
+      z-index: 4;
+    }
+
+    .timer-badge.visible {
+      display: block;
+    }
+
+    .race-banner, .modal-panel {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(9, 13, 22, 0.95);
+      border: 2px solid #f97316;
+      border-radius: 12px;
+      padding: 12px 20px;
+      text-align: center;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      z-index: 6;
+      max-width: 92%;
+    }
+
+    .race-banner.visible, .modal-panel.visible {
+      display: flex;
+    }
+
+    .modal-panel {
+      top: 50%;
+      transform: translate(-50%, -50%);
+      border-color: #38bdf8;
+      width: 340px;
+    }
+
+    .race-banner h2, .modal-panel h2 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: #facc15;
+    }
+
+    .race-banner p, .modal-panel p {
+      font-size: 0.82rem;
+      color: #e2e8f0;
+    }
+
+    .race-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .garage-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.82rem;
+    }
+
+    .swatch-group {
+      display: flex;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #f8fafc;
+      padding: 0;
+    }
+
+    .controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .drive-btn {
+      padding: 9px 12px;
+      font-size: 0.82rem;
+      background: #1e293b;
+      border-color: #475569;
+    }
+
+    .drive-btn.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+    }
+
+    .drift-btn {
+      background: #831843;
+      border-color: #be185d;
+    }
+
+    .drift-btn.active {
+      background: #db2777;
+    }
+
+    .nos-btn {
+      background: #164e63;
+      border-color: #0891b2;
+    }
+
+    .nos-btn.active {
+      background: #06b6d4;
+      color: #082f49;
+    }
+  </style>
+</head>
+<body>
+  <div class="game-shell">
+    <div class="hud-bar">
+      <div class="brand">
+        <h1>Midnight Drift &amp; Drag 3D (2P Multiplayer)</h1>
+        <p>P1: WASD + Space (Drift) + Shift (NOS) · P2: Arrows + / (Drift) + Enter (NOS)</p>
+      </div>
+      <div class="stats-row">
+        <div class="pill p1">P1: <span id="p1Mph">0</span> mph · <span id="p1Drift">0</span> pts (<span id="p1Combo">x1</span>) · NOS <span id="p1Nos">100</span>%</div>
+        <div class="pill p2">P2: <span id="p2Mph">0</span> mph · <span id="p2Drift">0</span> pts (<span id="p2Combo">x1</span>) · NOS <span id="p2Nos">100</span>%</div>
+        <button id="dragRaceBtn" class="drag-btn" type="button">PvP Drag Race</button>
+        <button id="driftBattleBtn" class="drift-battle-btn" type="button">PvP Drift Battle</button>
+        <button id="policeBtn" class="police-btn" type="button">Police Chase</button>
+        <button id="onlineBtn" class="garage-btn" type="button">Online Room</button>
+        <button id="garageBtn" class="garage-btn" type="button">Garage</button>
+        <button id="recordsBtn" type="button">Records</button>
+        <button id="soundBtn" type="button">Sound: On</button>
+        <button id="resetBtn" type="button">Reset</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <div id="threeContainer"></div>
+      <canvas id="miniMapCanvas" width="100" height="100"></canvas>
+      <div class="zone-badge" id="zoneBadge">3D Midnight City · 2P Multiplayer</div>
+      <div class="timer-badge" id="timerBadge">Drift Battle: 30s</div>
+
+      <div class="race-banner" id="raceBanner">
+        <h2 id="raceTitle">GET READY</h2>
+        <p id="raceSubtitle">Line up at the Quarter-Mile Drag Strip</p>
+        <div class="race-actions" id="raceActions" style="display: none;">
+          <button id="rematchBtn" class="drag-btn" type="button">Play Again</button>
+          <button id="freeRoamBtn" type="button">Back to Free Roam</button>
+        </div>
+      </div>
+
+      <div class="modal-panel" id="onlineModal">
+        <h2>Online Multiplayer Room</h2>
+        <p id="onlineStatus">Not connected (Local 2P active)</p>
+        <div class="race-actions">
+          <button id="createRoomBtn" class="drag-btn" type="button">Create Room</button>
+        </div>
+        <div class="garage-row">
+          <input id="roomCodeInput" type="text" maxlength="6" placeholder="ROOM CODE" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#090d16;color:#f8fafc;text-transform:uppercase;font-weight:700;" />
+          <button id="joinRoomBtn" class="garage-btn" type="button">Join</button>
+        </div>
+        <button id="closeOnlineBtn" type="button">Close</button>
+      </div>
+
+      <div class="modal-panel" id="garageModal">
+        <h2>3D Tuner Garage</h2>
+        <div class="garage-row">
+          <span>P1 Paint:</span>
+          <div class="swatch-group">
+            <button class="swatch" data-player="1" data-type="body" data-color="#f97316" style="background:#f97316" type="button" aria-label="P1 Orange"></button>
+            <button class="swatch" data-player="1" data-type="body" data-color="#ef4444" style="background:#ef4444" type="button" aria-label="P1 Red"></button>
+            <button class="swatch" data-player="1" data-type="body" data-color="#3b82f6" style="background:#3b82f6" type="button" aria-label="P1 Blue"></button>
+            <button class="swatch" data-player="1" data-type="body" data-color="#f8fafc" style="background:#f8fafc" type="button" aria-label="P1 White"></button>
+          </div>
+        </div>
+        <div class="garage-row">
+          <span>P1 Neon:</span>
+          <div class="swatch-group">
+            <button class="swatch" data-player="1" data-type="glow" data-color="#06b6d4" style="background:#06b6d4" type="button" aria-label="P1 Cyan Glow"></button>
+            <button class="swatch" data-player="1" data-type="glow" data-color="#facc15" style="background:#facc15" type="button" aria-label="P1 Gold Glow"></button>
+            <button class="swatch" data-player="1" data-type="glow" data-color="#ec4899" style="background:#ec4899" type="button" aria-label="P1 Pink Glow"></button>
+          </div>
+        </div>
+        <div class="garage-row">
+          <span>P2 Paint:</span>
+          <div class="swatch-group">
+            <button class="swatch" data-player="2" data-type="body" data-color="#22c55e" style="background:#22c55e" type="button" aria-label="P2 Green"></button>
+            <button class="swatch" data-player="2" data-type="body" data-color="#a855f7" style="background:#a855f7" type="button" aria-label="P2 Purple"></button>
+            <button class="swatch" data-player="2" data-type="body" data-color="#eab308" style="background:#eab308" type="button" aria-label="P2 Yellow"></button>
+            <button class="swatch" data-player="2" data-type="body" data-color="#ec4899" style="background:#ec4899" type="button" aria-label="P2 Pink"></button>
+          </div>
+        </div>
+        <div class="garage-row">
+          <span>P2 Neon:</span>
+          <div class="swatch-group">
+            <button class="swatch" data-player="2" data-type="glow" data-color="#ec4899" style="background:#ec4899" type="button" aria-label="P2 Pink Glow"></button>
+            <button class="swatch" data-player="2" data-type="glow" data-color="#22c55e" style="background:#22c55e" type="button" aria-label="P2 Green Glow"></button>
+            <button class="swatch" data-player="2" data-type="glow" data-color="#38bdf8" style="background:#38bdf8" type="button" aria-label="P2 Blue Glow"></button>
+          </div>
+        </div>
+        <button id="closeGarageBtn" class="garage-btn" type="button">Done</button>
+      </div>
+
+      <div class="modal-panel" id="recordsModal">
+        <h2>Track Records</h2>
+        <p id="bestDragText">Best Quarter-Mile: --</p>
+        <p id="bestDriftText">Best Drift Battle: --</p>
+        <button id="closeRecordsBtn" type="button">Close</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="btn-group">
+        <button id="touchPlayerBtn" type="button">Touch: P1</button>
+        <button class="drive-btn" id="btnLeft" type="button">◀ Left</button>
+        <button class="drive-btn" id="btnRight" type="button">Right ▶</button>
+      </div>
+      <div class="btn-group">
+        <button class="drive-btn drift-btn" id="btnDrift" type="button">DRIFT</button>
+        <button class="drive-btn nos-btn" id="btnNos" type="button">NOS</button>
+        <button class="drive-btn" id="btnBrake" type="button">Brake</button>
+        <button class="drive-btn" id="btnGas" type="button">Gas ▲</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvasWrap = document.getElementById('canvasWrap');
+    const threeContainer = document.getElementById('threeContainer');
+    const miniMapCanvas = document.getElementById('miniMapCanvas');
+    const miniCtx = miniMapCanvas.getContext('2d');
+
+    const p1MphEl = document.getElementById('p1Mph');
+    const p1DriftEl = document.getElementById('p1Drift');
+    const p1ComboEl = document.getElementById('p1Combo');
+    const p1NosEl = document.getElementById('p1Nos');
+    const p2MphEl = document.getElementById('p2Mph');
+    const p2DriftEl = document.getElementById('p2Drift');
+    const p2ComboEl = document.getElementById('p2Combo');
+    const p2NosEl = document.getElementById('p2Nos');
+    const zoneBadge = document.getElementById('zoneBadge');
+    const timerBadge = document.getElementById('timerBadge');
+    const dragRaceBtn = document.getElementById('dragRaceBtn');
+    const driftBattleBtn = document.getElementById('driftBattleBtn');
+    const policeBtn = document.getElementById('policeBtn');
+    const garageBtn = document.getElementById('garageBtn');
+    const recordsBtn = document.getElementById('recordsBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const touchPlayerBtn = document.getElementById('touchPlayerBtn');
+    const raceBanner = document.getElementById('raceBanner');
+    const raceTitle = document.getElementById('raceTitle');
+    const raceSubtitle = document.getElementById('raceSubtitle');
+    const raceActions = document.getElementById('raceActions');
+    const rematchBtn = document.getElementById('rematchBtn');
+    const freeRoamBtn = document.getElementById('freeRoamBtn');
+    const garageModal = document.getElementById('garageModal');
+    const closeGarageBtn = document.getElementById('closeGarageBtn');
+    const recordsModal = document.getElementById('recordsModal');
+    const closeRecordsBtn = document.getElementById('closeRecordsBtn');
+    const bestDragText = document.getElementById('bestDragText');
+    const bestDriftText = document.getElementById('bestDriftText');
+
+    const WORLD_SIZE = 2400;
+    const BLOCK_STEP = 400;
+    const ROAD_WIDTH = 130;
+
+    const DRAG_STRIP = { x: 1650, y: 260, w: 200, h: 1180 };
+    const DRAG_START_Y = DRAG_STRIP.y + DRAG_STRIP.h - 90;
+    const DRAG_FINISH_Y = DRAG_STRIP.y + 70;
+    const DRIFT_LOT = { x: 350, y: 1450, w: 680, h: 620 };
+
+    let records = { bestDragTime: null, bestDragWinner: '', bestDriftScore: 0, bestDriftWinner: '' };
+    try {
+      const saved = localStorage.getItem('midnight_3d_records');
+      if (saved) records = Object.assign(records, JSON.parse(saved));
+    } catch (e) {}
+
+    function saveRecords() {
+      try {
+        localStorage.setItem('midnight_3d_records', JSON.stringify(records));
+      } catch (e) {}
+    }
+
+    function updateRecordsUI() {
+      bestDragText.textContent = records.bestDragTime
+        ? `Best Quarter-Mile: ${records.bestDragTime}s (${records.bestDragWinner})`
+        : 'Best Quarter-Mile: No races yet';
+      bestDriftText.textContent = records.bestDriftScore > 0
+        ? `Best Drift Battle: ${records.bestDriftScore} pts (${records.bestDriftWinner})`
+        : 'Best Drift Battle: No battles yet';
+    }
+
+    function createBuildingTexture(accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = '#090f1d';
+      g.fillRect(0, 0, 128, 256);
+      for (let y = 12; y < 244; y += 16) {
+        for (let x = 10; x < 118; x += 18) {
+          const lit = (x * 7 + y * 13) % 5 !== 0;
+          g.fillStyle = lit ? ((x + y) % 3 === 0 ? accentHex : '#fef08a') : '#1e293b';
+          g.globalAlpha = lit ? 0.65 : 0.4;
+          g.fillRect(x, y, 10, 8);
+        }
+      }
+      g.globalAlpha = 1;
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createRoadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 128;
+      const g = c.getContext('2d');
+      g.fillStyle = '#182234';
+      g.fillRect(0, 0, 64, 128);
+      g.fillStyle = 'rgba(248, 250, 252, 0.45)';
+      g.fillRect(30, 10, 4, 48);
+      g.fillRect(30, 74, 4, 48);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 18);
+      return tex;
+    }
+
+    // --- THREE.JS SINGLE FULL-SCREEN CAMERA ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#040710');
+    scene.fog = new THREE.Fog('#040710', 550, 1650);
+
+    const camShared = new THREE.PerspectiveCamera(54, 16 / 9, 1, 3000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    threeContainer.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight('#cbd5e1', 0.85));
+    const dirLight = new THREE.DirectionalLight('#ffffff', 0.95);
+    dirLight.position.set(600, 900, 400);
+    scene.add(dirLight);
+    const rimLight = new THREE.DirectionalLight('#38bdf8', 0.4);
+    rimLight.position.set(-500, 400, -400);
+    scene.add(rimLight);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(WORLD_SIZE, WORLD_SIZE),
+      new THREE.MeshLambertMaterial({ color: '#070c18' })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(WORLD_SIZE / 2, 0, WORLD_SIZE / 2);
+    scene.add(ground);
+
+    const roadTexV = createRoadTexture();
+    const roadMatV = new THREE.MeshLambertMaterial({ map: roadTexV });
+    const roadMatH = new THREE.MeshLambertMaterial({ color: '#182234' });
+    for (let pos = 200; pos < WORLD_SIZE; pos += BLOCK_STEP) {
+      const vRoad = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_WIDTH, WORLD_SIZE), roadMatV);
+      vRoad.rotation.x = -Math.PI / 2;
+      vRoad.position.set(pos, 0.3, WORLD_SIZE / 2);
+      scene.add(vRoad);
+
+      const hRoad = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_SIZE, ROAD_WIDTH), roadMatH);
+      hRoad.rotation.x = -Math.PI / 2;
+      hRoad.position.set(WORLD_SIZE / 2, 0.25, pos);
+      scene.add(hRoad);
+    }
+
+    const buildings = [];
+    const NEON_COLORS = ['#38bdf8', '#f472b6', '#a855f7', '#22d3ee', '#fb923c'];
+    const buildingTextures = NEON_COLORS.map((c) => createBuildingTexture(c));
+    function rectsOverlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    let bIndex = 0;
+    for (let bx = 285; bx < WORLD_SIZE - 250; bx += BLOCK_STEP) {
+      for (let by = 285; by < WORLD_SIZE - 250; by += BLOCK_STEP) {
+        const colorIdx = bIndex % NEON_COLORS.length;
+        const bRect = {
+          x: bx,
+          y: by,
+          w: 230,
+          h: 230,
+          color: NEON_COLORS[colorIdx],
+          height: 110 + (bIndex % 4) * 42
+        };
+        if (!rectsOverlap(bRect, DRAG_STRIP) && !rectsOverlap(bRect, DRIFT_LOT)) {
+          buildings.push(bRect);
+          const bMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(bRect.w, bRect.height, bRect.h),
+            new THREE.MeshLambertMaterial({ map: buildingTextures[colorIdx] })
+          );
+          bMesh.position.set(bRect.x + bRect.w / 2, bRect.height / 2, bRect.y + bRect.h / 2);
+          scene.add(bMesh);
+
+          const roofTrim = new THREE.Mesh(
+            new THREE.BoxGeometry(bRect.w + 4, 4, bRect.h + 4),
+            new THREE.MeshBasicMaterial({ color: bRect.color })
+          );
+          roofTrim.position.set(bRect.x + bRect.w / 2, bRect.height + 1, bRect.y + bRect.h / 2);
+          scene.add(roofTrim);
+        }
+        bIndex += 1;
+      }
+    }
+
+    const dragMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(DRAG_STRIP.w, DRAG_STRIP.h),
+      new THREE.MeshLambertMaterial({ color: '#27272a' })
+    );
+    dragMesh.rotation.x = -Math.PI / 2;
+    dragMesh.position.set(DRAG_STRIP.x + DRAG_STRIP.w / 2, 0.5, DRAG_STRIP.y + DRAG_STRIP.h / 2);
+    scene.add(dragMesh);
+
+    const startLineMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(DRAG_STRIP.w, 10),
+      new THREE.MeshBasicMaterial({ color: '#f8fafc' })
+    );
+    startLineMesh.rotation.x = -Math.PI / 2;
+    startLineMesh.position.set(DRAG_STRIP.x + DRAG_STRIP.w / 2, 0.7, DRAG_START_Y);
+    scene.add(startLineMesh);
+
+    const finishArchMat = new THREE.MeshBasicMaterial({ color: '#22c55e' });
+    const finishLineMesh = new THREE.Mesh(new THREE.PlaneGeometry(DRAG_STRIP.w, 14), finishArchMat);
+    finishLineMesh.rotation.x = -Math.PI / 2;
+    finishLineMesh.position.set(DRAG_STRIP.x + DRAG_STRIP.w / 2, 0.7, DRAG_FINISH_Y);
+    scene.add(finishLineMesh);
+
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(DRAG_STRIP.w + 16, 12, 10), finishArchMat);
+    archTop.position.set(DRAG_STRIP.x + DRAG_STRIP.w / 2, 58, DRAG_FINISH_Y);
+    scene.add(archTop);
+
+    const driftMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(DRIFT_LOT.w, DRIFT_LOT.h),
+      new THREE.MeshLambertMaterial({ color: '#1e1b4b' })
+    );
+    driftMesh.rotation.x = -Math.PI / 2;
+    driftMesh.position.set(DRIFT_LOT.x + DRIFT_LOT.w / 2, 0.5, DRIFT_LOT.y + DRIFT_LOT.h / 2);
+    scene.add(driftMesh);
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#ec4899', side: THREE.DoubleSide });
+    [210, 470].forEach((offsetX) => {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(102, 112, 48), ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(DRIFT_LOT.x + offsetX, 0.8, DRIFT_LOT.y + 310);
+      scene.add(ring);
+    });
+
+    const jumpRamps = [
+      { x: 1000, y: 760 },
+      { x: 600, y: 1200 },
+      { x: 1400, y: 1400 }
+    ];
+    jumpRamps.forEach((ramp) => {
+      const rMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(64, 8, 54),
+        new THREE.MeshPhongMaterial({ color: '#f59e0b', shininess: 60 })
+      );
+      rMesh.rotation.x = 0.24;
+      rMesh.position.set(ramp.x, 4, ramp.y);
+      scene.add(rMesh);
+
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(58, 1, 8),
+        new THREE.MeshBasicMaterial({ color: '#fef08a' })
+      );
+      stripe.rotation.x = 0.24;
+      stripe.position.set(ramp.x, 8.5, ramp.y);
+      scene.add(stripe);
+    });
+
+    const nosPads = [
+      { x: 600, y: 600 },
+      { x: 1400, y: 1000 },
+      { x: 1000, y: 1400 },
+      { x: 1400, y: 1800 },
+      { x: 600, y: 1800 }
+    ];
+    const nosPadMeshes = nosPads.map((padObj) => {
+      const m = new THREE.Mesh(
+        new THREE.RingGeometry(16, 26, 28),
+        new THREE.MeshBasicMaterial({ color: '#22d3ee', side: THREE.DoubleSide })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(padObj.x, 1.0, padObj.y);
+      scene.add(m);
+      return m;
+    });
+
+    function buildCarMesh(bodyColor, glowColor, mode = 'tuner') {
+      const group = new THREE.Group();
+
+      const bodyMat = new THREE.MeshPhongMaterial({ color: bodyColor, shininess: 95, specular: '#ffffff' });
+      const darkMat = new THREE.MeshPhongMaterial({ color: '#0b1120', shininess: 110, specular: '#94a3b8' });
+      const trimMat = new THREE.MeshLambertMaterial({ color: '#1e293b' });
+      const tireMat = new THREE.MeshLambertMaterial({ color: '#090d16' });
+      const rimMat = new THREE.MeshPhongMaterial({ color: '#cbd5e1', shininess: 80 });
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(22, 6, 46), bodyMat);
+      chassis.position.set(0, 5.5, 0);
+      group.add(chassis);
+
+      const splitter = new THREE.Mesh(new THREE.BoxGeometry(23, 2, 6), trimMat);
+      splitter.position.set(0, 3.2, -22);
+      group.add(splitter);
+
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(19, 3, 16), bodyMat);
+      hood.position.set(0, 8.2, -13);
+      hood.rotation.x = 0.08;
+      group.add(hood);
+
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(16.5, 5.8, 19), darkMat);
+      cabin.position.set(0, 11.2, 2);
+      group.add(cabin);
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 1.5, 13), bodyMat);
+      roof.position.set(0, 14.2, 2.5);
+      group.add(roof);
+
+      [-9.5, 9.5].forEach((mx) => {
+        const mirror = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 2.4), bodyMat);
+        mirror.position.set(mx, 9.5, -5);
+        group.add(mirror);
+      });
+
+      const frontWheels = [];
+      const wheelPositions = [
+        [-11.2, 4.6, -13.5, true],
+        [11.2, 4.6, -13.5, true],
+        [-11.2, 4.6, 13.5, false],
+        [11.2, 4.6, 13.5, false]
+      ];
+      wheelPositions.forEach(([wx, wy, wz, isFront]) => {
+        const wheelPivot = new THREE.Group();
+        wheelPivot.position.set(wx, wy, wz);
+        const tire = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 3.6, 16), tireMat);
+        tire.rotation.z = Math.PI / 2;
+        wheelPivot.add(tire);
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.8, 12), rimMat);
+        rim.rotation.z = Math.PI / 2;
+        wheelPivot.add(rim);
+        group.add(wheelPivot);
+        if (isFront) frontWheels.push(wheelPivot);
+      });
+
+      const headMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+      [-6.5, 6.5].forEach((hx) => {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.8, 1.2), headMat);
+        hl.position.set(hx, 6.2, -23.1);
+        group.add(hl);
+      });
+
+      const tailMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+      [-6.5, 6.5].forEach((tx) => {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(5.5, 2, 1.2), tailMat);
+        tl.position.set(tx, 6.5, 23.1);
+        group.add(tl);
+      });
+
+      let glowMat = null;
+      let flames = [];
+      let sirenRed = null;
+      let sirenBlue = null;
+
+      if (mode === 'tuner') {
+        const beam = new THREE.Mesh(
+          new THREE.ConeGeometry(28, 95, 16, 1, true),
+          new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.14, side: THREE.DoubleSide })
+        );
+        beam.rotation.x = Math.PI / 2;
+        beam.position.set(0, 1.5, -70);
+        group.add(beam);
+
+        [-6, 6].forEach((sx) => {
+          const strut = new THREE.Mesh(new THREE.BoxGeometry(1.5, 5.5, 3), trimMat);
+          strut.position.set(sx, 11.2, 20.5);
+          group.add(strut);
+        });
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(25, 1.4, 5.5), trimMat);
+        wing.position.set(0, 14.2, 21.2);
+        wing.rotation.x = -0.12;
+        group.add(wing);
+
+        [-5.5, 5.5].forEach((ex) => {
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3, 10), rimMat);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(ex, 3.8, 24);
+          group.add(pipe);
+
+          const flame = new THREE.Mesh(
+            new THREE.ConeGeometry(2.2, 14, 8),
+            new THREE.MeshBasicMaterial({ color: '#22d3ee' })
+          );
+          flame.rotation.x = Math.PI / 2;
+          flame.position.set(ex, 3.8, 31);
+          flame.visible = false;
+          group.add(flame);
+          flames.push(flame);
+        });
+
+        glowMat = new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.55 });
+        const underglow = new THREE.Mesh(new THREE.PlaneGeometry(30, 52), glowMat);
+        underglow.rotation.x = -Math.PI / 2;
+        underglow.position.y = 0.9;
+        group.add(underglow);
+      } else if (mode === 'police') {
+        sirenRed = new THREE.Mesh(
+          new THREE.BoxGeometry(6, 2.5, 4),
+          new THREE.MeshBasicMaterial({ color: '#ef4444' })
+        );
+        sirenRed.position.set(-4, 16, 2);
+        group.add(sirenRed);
+
+        sirenBlue = new THREE.Mesh(
+          new THREE.BoxGeometry(6, 2.5, 4),
+          new THREE.MeshBasicMaterial({ color: '#3b82f6' })
+        );
+        sirenBlue.position.set(4, 16, 2);
+        group.add(sirenBlue);
+      }
+
+      scene.add(group);
+      return { group, bodyMat, glowMat, tailMat, flames, frontWheels, sirenRed, sirenBlue };
+    }
+
+    function createCar(id, x, y, bodyColor, glowColor) {
+      const visuals = buildCarMesh(bodyColor, glowColor, 'tuner');
+      return {
+        id,
+        x,
+        y,
+        zHeight: 0,
+        vz: 0,
+        vx: 0,
+        vy: 0,
+        angle: -Math.PI / 2,
+        bodyColor,
+        glowColor,
+        nos: 100,
+        driftScore: 0,
+        driftStreak: 0,
+        combo: 1,
+        isDrifting: false,
+        shake: 0,
+        mesh: visuals.group,
+        bodyMat: visuals.bodyMat,
+        glowMat: visuals.glowMat,
+        tailMat: visuals.tailMat,
+        flames: visuals.flames,
+        frontWheels: visuals.frontWheels
+      };
+    }
+
+    const p1 = createCar('P1', 975, 1000, '#f97316', '#06b6d4');
+    const p2 = createCar('P2', 1025, 1000, '#22c55e', '#ec4899');
+    const players = [p1, p2];
+
+    const trafficCars = [
+      { x: 600, y: 400, vx: 0, vy: 2.2, angle: Math.PI / 2, color: '#64748b' },
+      { x: 1000, y: 1700, vx: 0, vy: -2.4, angle: -Math.PI / 2, color: '#475569' },
+      { x: 1400, y: 500, vx: 0, vy: 2.6, angle: Math.PI / 2, color: '#94a3b8' },
+      { x: 400, y: 600, vx: 2.3, vy: 0, angle: 0, color: '#64748b' },
+      { x: 1500, y: 1000, vx: -2.1, vy: 0, angle: Math.PI, color: '#475569' },
+      { x: 1200, y: 200, vx: 2.5, vy: 0, angle: 0, color: '#94a3b8' }
+    ].map((tc) => {
+      const visuals = buildCarMesh(tc.color, '#334155', 'traffic');
+      return Object.assign(tc, { mesh: visuals.group });
+    });
+
+    const policeCars = [
+      { x: 600, y: 1000, vx: 0, vy: 0, angle: 0 },
+      { x: 1400, y: 1000, vx: 0, vy: 0, angle: Math.PI }
+    ].map((pc) => {
+      const visuals = buildCarMesh('#1e293b', '#3b82f6', 'police');
+      visuals.group.visible = false;
+      return Object.assign(pc, {
+        mesh: visuals.group,
+        sirenRed: visuals.sirenRed,
+        sirenBlue: visuals.sirenBlue
+      });
+    });
+
+    const particleGeo = new THREE.SphereGeometry(4, 6, 6);
+    let particles = [];
+    function spawnParticle(x, y, color, life = 20) {
+      if (particles.length > 90) return;
+      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75 });
+      const mesh = new THREE.Mesh(particleGeo, mat);
+      mesh.position.set(x, 4, y);
+      scene.add(mesh);
+      particles.push({ mesh, life, maxLife: life });
+    }
+
+    let frameTick = 0;
+    const p1Keys = { up: false, down: false, left: false, right: false, drift: false, nos: false };
+    const p2Keys = { up: false, down: false, left: false, right: false, drift: false, nos: false };
+    let touchTarget = 'P1';
+
+    let gameMode = 'free';
+    let lastEventMode = 'drag';
+    let countdownValue = 3;
+    let countdownTimer = 0;
+    let raceStartTime = 0;
+    let driftTimeLeft = 30;
+    let driftTimerFrames = 0;
+
+    let soundEnabled = true;
+    let audioCtx = null;
+    let lastSoundTime = 0;
+    let animFrameId = null;
+
+    function getAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return null;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, type = 'triangle', vol = 0.08) {
+      if (!soundEnabled) return;
+      try {
+        const ac = getAudioContext();
+        if (!ac) return;
+        const osc = ac.createOscillator();
+        const gain = ac.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ac.currentTime);
+        gain.gain.setValueAtTime(vol, ac.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ac.destination);
+        osc.start();
+        osc.stop(ac.currentTime + duration);
+      } catch (e) {}
+    }
+
+    function playFx(type) {
+      if (!soundEnabled) return;
+      const nowMs = performance.now();
+      if (nowMs - lastSoundTime < 110) return;
+      lastSoundTime = nowMs;
+      if (type === 'nos') playTone(320, 0.12, 'sawtooth', 0.05);
+      else if (type === 'drift') playTone(660, 0.08, 'triangle', 0.03);
+      else if (type === 'spark') playTone(150, 0.09, 'square', 0.05);
+      else if (type === 'jump') playTone(480, 0.22, 'sine', 0.09);
+    }
+
+    function resizeCanvas() {
+      const rect = canvasWrap.getBoundingClientRect();
+      const w = Math.max(260, Math.floor(rect.width));
+      const h = Math.max(240, Math.floor(rect.height));
+      renderer.setSize(w, h);
+      camShared.aspect = w / h;
+      camShared.updateProjectionMatrix();
+      draw();
+    }
+
+    function updateCarPhysics(car, input) {
+      const forwardX = Math.cos(car.angle);
+      const forwardY = Math.sin(car.angle);
+      const rightX = -forwardY;
+      const rightY = forwardX;
+
+      let forwardSpeed = car.vx * forwardX + car.vy * forwardY;
+      let lateralSpeed = car.vx * rightX + car.vy * rightY;
+
+      car.tailMat.color.set(input.down ? '#ff3b3b' : '#991b1b');
+      if (input.up) forwardSpeed += 0.28;
+      if (input.down) forwardSpeed -= 0.18;
+
+      const usingNos = input.nos && car.nos > 1 && (input.up || Math.abs(forwardSpeed) > 1);
+      car.flames.forEach((f) => { f.visible = usingNos; });
+      if (usingNos) {
+        forwardSpeed += 0.38;
+        car.nos = Math.max(0, car.nos - 0.65);
+        car.shake = Math.max(car.shake, 1.5);
+        playFx('nos');
+      } else {
+        car.nos = Math.min(100, car.nos + 0.12);
+      }
+
+      const speedMag = Math.hypot(car.vx, car.vy);
+      const steerFactor = Math.min(1, speedMag / 2.2);
+      const turnRate = input.drift ? 0.068 : 0.048;
+      const dir = forwardSpeed >= -0.2 ? 1 : -1;
+
+      const steerAngle = input.left ? 0.32 : input.right ? -0.32 : 0;
+      car.frontWheels.forEach((fw) => { fw.rotation.y = steerAngle; });
+
+      if (input.left) car.angle -= turnRate * steerFactor * dir;
+      if (input.right) car.angle += turnRate * steerFactor * dir;
+
+      lateralSpeed *= input.drift ? 0.94 : 0.78;
+      forwardSpeed *= 0.978;
+      const maxSpeed = usingNos ? 15 : 10.5;
+      forwardSpeed = Math.max(-4.5, Math.min(maxSpeed, forwardSpeed));
+
+      const newForwardX = Math.cos(car.angle);
+      const newForwardY = Math.sin(car.angle);
+      const newRightX = -newForwardY;
+      const newRightY = newForwardX;
+
+      car.vx = newForwardX * forwardSpeed + newRightX * lateralSpeed;
+      car.vy = newForwardY * forwardSpeed + newRightY * lateralSpeed;
+
+      car.x += car.vx;
+      car.y += car.vy;
+
+      if (car.zHeight > 0 || car.vz > 0) {
+        car.zHeight += car.vz;
+        car.vz -= 0.28;
+        if (car.zHeight <= 0) {
+          car.zHeight = 0;
+          car.vz = 0;
+          car.shake = 4.0;
+          playFx('spark');
+        }
+      } else {
+        for (const ramp of jumpRamps) {
+          if (Math.hypot(car.x - ramp.x, car.y - ramp.y) < 34 && speedMag > 5) {
+            car.vz = 5.2;
+            car.driftScore += 150;
+            playFx('jump');
+          }
+        }
+      }
+
+      const pad = 40;
+      if (car.x < pad) { car.x = pad; car.vx *= -0.3; }
+      if (car.x > WORLD_SIZE - pad) { car.x = WORLD_SIZE - pad; car.vx *= -0.3; }
+      if (car.y < pad) { car.y = pad; car.vy *= -0.3; }
+      if (car.y > WORLD_SIZE - pad) { car.y = WORLD_SIZE - pad; car.vy *= -0.3; }
+
+      const r = 18;
+      for (const b of buildings) {
+        const closestX = Math.max(b.x, Math.min(car.x, b.x + b.w));
+        const closestY = Math.max(b.y, Math.min(car.y, b.y + b.h));
+        const dx = car.x - closestX;
+        const dy = car.y - closestY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < r && dist > 0) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          car.x = closestX + nx * r;
+          car.y = closestY + ny * r;
+          if (Math.hypot(car.vx, car.vy) > 3) {
+            spawnParticle(closestX, closestY, '#fde047', 12);
+            car.shake = 4.5;
+            playFx('spark');
+          }
+          car.vx *= -0.45;
+          car.vy *= -0.45;
+        }
+      }
+
+      for (const padObj of nosPads) {
+        if (Math.hypot(car.x - padObj.x, car.y - padObj.y) < 34 && car.nos < 99) {
+          car.nos = 100;
+          playTone(760, 0.14, 'sine', 0.08);
+        }
+      }
+
+      const isSliding = car.zHeight === 0 && Math.abs(lateralSpeed) > 1.7 && speedMag > 3.2;
+      car.isDrifting = isSliding;
+      if (isSliding) {
+        car.driftStreak += 1;
+        car.combo = car.driftStreak > 120 ? 3 : car.driftStreak > 50 ? 2 : 1;
+        car.driftScore += Math.floor(Math.abs(lateralSpeed) * 2 * car.combo);
+        playFx('drift');
+        if (frameTick % 2 === 0) {
+          spawnParticle(
+            car.x - newForwardX * 20,
+            car.y - newForwardY * 20,
+            car.combo >= 2 ? '#f472b6' : '#cbd5e1',
+            18
+          );
+        }
+      } else {
+        car.driftStreak = Math.max(0, car.driftStreak - 3);
+        if (car.driftStreak === 0) car.combo = 1;
+      }
+
+      car.shake *= 0.85;
+      car.mesh.position.set(car.x, car.zHeight, car.y);
+      car.mesh.rotation.y = -car.angle - Math.PI / 2;
+
+      const mph = Math.round(speedMag * 14);
+      if (car.id === 'P1') p1MphEl.textContent = mph;
+      else p2MphEl.textContent = mph;
+    }
+
+    function updateTraffic() {
+      for (const tc of trafficCars) {
+        tc.x += tc.vx;
+        tc.y += tc.vy;
+        if (tc.x > WORLD_SIZE - 80) tc.x = 80;
+        if (tc.x < 80) tc.x = WORLD_SIZE - 80;
+        if (tc.y > WORLD_SIZE - 80) tc.y = 80;
+        if (tc.y < 80) tc.y = WORLD_SIZE - 80;
+
+        tc.mesh.position.set(tc.x, 0, tc.y);
+        tc.mesh.rotation.y = -tc.angle - Math.PI / 2;
+
+        if (gameMode === 'free' || gameMode === 'police_chase') {
+          for (const car of players) {
+            if (car.zHeight > 12) continue;
+            const dx = car.x - tc.x;
+            const dy = car.y - tc.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0 && dist < 34) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              car.x = tc.x + nx * 34;
+              car.y = tc.y + ny * 34;
+              car.vx = nx * 4;
+              car.vy = ny * 4;
+              car.shake = 4.0;
+              spawnParticle((car.x + tc.x) / 2, (car.y + tc.y) / 2, '#fde047', 12);
+              playFx('spark');
+            }
+          }
+        }
+      }
+    }
+
+    function updatePolice() {
+      const active = gameMode === 'police_chase';
+      policeCars.forEach((pc, idx) => {
+        pc.mesh.visible = active;
+        if (!active) return;
+
+        const flash = Math.floor(frameTick / 8) % 2 === 0;
+        pc.sirenRed.material.color.set(flash ? '#ef4444' : '#450a0a');
+        pc.sirenBlue.material.color.set(flash ? '#1e3a8a' : '#3b82f6');
+
+        const target = idx === 0 ? p1 : p2;
+        const dx = target.x - pc.x;
+        const dy = target.y - pc.y;
+        pc.angle = Math.atan2(dy, dx);
+        const chaseSpeed = 6.2;
+        pc.x += Math.cos(pc.angle) * chaseSpeed;
+        pc.y += Math.sin(pc.angle) * chaseSpeed;
+        pc.mesh.position.set(pc.x, 0, pc.y);
+        pc.mesh.rotation.y = -pc.angle - Math.PI / 2;
+
+        for (const car of players) {
+          if (car.zHeight > 12) continue;
+          const dist = Math.hypot(car.x - pc.x, car.y - pc.y);
+          if (dist < 34) {
+            const nx = (car.x - pc.x) / Math.max(1, dist);
+            const ny = (car.y - pc.y) / Math.max(1, dist);
+            car.vx = nx * 6;
+            car.vy = ny * 6;
+            car.shake = 5.5;
+            spawnParticle((car.x + pc.x) / 2, (car.y + pc.y) / 2, '#ef4444', 14);
+            playFx('spark');
+          }
+        }
+      });
+    }
+
+    function resolveCarBump() {
+      if (p1.zHeight > 12 || p2.zHeight > 12) return;
+      const dx = p2.x - p1.x;
+      const dy = p2.y - p1.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = 34;
+      if (dist > 0 && dist < minDist) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = (minDist - dist) / 2;
+        p1.x -= nx * overlap;
+        p1.y -= ny * overlap;
+        p2.x += nx * overlap;
+        p2.y += ny * overlap;
+        p1.vx -= nx * 0.8;
+        p1.vy -= ny * 0.8;
+        p2.vx += nx * 0.8;
+        p2.vy += ny * 0.8;
+      }
+    }
+
+    function startPvpDragRace(broadcast = true) {
+      if (broadcast && typeof ws !== "undefined" && ws && ws.readyState === 1 && onlineRole) ws.send(JSON.stringify({ type: "mode_sync", mode: "drag" }));
+      gameMode = 'drag_countdown';
+      lastEventMode = 'drag';
+      countdownValue = 3;
+      countdownTimer = 0;
+      timerBadge.classList.remove('visible');
+      garageModal.classList.remove('visible');
+      recordsModal.classList.remove('visible');
+
+      p1.x = DRAG_STRIP.x + DRAG_STRIP.w * 0.32;
+      p1.y = DRAG_START_Y;
+      p1.vx = 0; p1.vy = 0; p1.zHeight = 0; p1.vz = 0; p1.angle = -Math.PI / 2; p1.nos = 100;
+
+      p2.x = DRAG_STRIP.x + DRAG_STRIP.w * 0.68;
+      p2.y = DRAG_START_Y;
+      p2.vx = 0; p2.vy = 0; p2.zHeight = 0; p2.vz = 0; p2.angle = -Math.PI / 2; p2.nos = 100;
+
+      raceActions.style.display = 'none';
+      raceTitle.textContent = '3';
+      raceTitle.style.color = '#facc15';
+      raceSubtitle.textContent = 'Hold Gas & NOS — Launch on GO!';
+      raceBanner.style.borderColor = '#f97316';
+      raceBanner.classList.add('visible');
+      playTone(440, 0.14, 'sine', 0.1);
+    }
+
+    function startPvpDriftBattle(broadcast = true) {
+      if (broadcast && typeof ws !== "undefined" && ws && ws.readyState === 1 && onlineRole) ws.send(JSON.stringify({ type: "mode_sync", mode: "drift" }));
+      gameMode = 'drift_battle';
+      lastEventMode = 'drift';
+      driftTimeLeft = 30;
+      driftTimerFrames = 0;
+      garageModal.classList.remove('visible');
+      recordsModal.classList.remove('visible');
+
+      p1.x = DRIFT_LOT.x + 210;
+      p1.y = DRIFT_LOT.y + 420;
+      p1.vx = 0; p1.vy = 0; p1.zHeight = 0; p1.vz = 0; p1.angle = -Math.PI / 2; p1.nos = 100;
+      p1.driftScore = 0; p1.driftStreak = 0; p1.combo = 1;
+
+      p2.x = DRIFT_LOT.x + 470;
+      p2.y = DRIFT_LOT.y + 420;
+      p2.vx = 0; p2.vy = 0; p2.zHeight = 0; p2.vz = 0; p2.angle = -Math.PI / 2; p2.nos = 100;
+      p2.driftScore = 0; p2.driftStreak = 0; p2.combo = 1;
+
+      raceBanner.classList.remove('visible');
+      timerBadge.textContent = 'Drift Battle: 30s';
+      timerBadge.classList.add('visible');
+      playTone(520, 0.18, 'triangle', 0.1);
+    }
+
+    function togglePoliceChase() {
+      garageModal.classList.remove('visible');
+      recordsModal.classList.remove('visible');
+      raceBanner.classList.remove('visible');
+      timerBadge.classList.remove('visible');
+      if (gameMode === 'police_chase') {
+        gameMode = 'free';
+      } else {
+        gameMode = 'police_chase';
+        policeCars[0].x = p1.x - 240;
+        policeCars[0].y = p1.y;
+        policeCars[1].x = p2.x + 240;
+        policeCars[1].y = p2.y;
+        playTone(620, 0.2, 'sawtooth', 0.08);
+      }
+    }
+
+    function exitToFreeRoam() {
+      gameMode = 'free';
+      raceBanner.classList.remove('visible');
+      timerBadge.classList.remove('visible');
+    }
+
+    function updateModeState() {
+      if (gameMode === 'drag_countdown') {
+        countdownTimer += 1;
+        if (countdownTimer >= 55) {
+          countdownTimer = 0;
+          countdownValue -= 1;
+          if (countdownValue > 0) {
+            raceTitle.textContent = String(countdownValue);
+            playTone(440, 0.14, 'sine', 0.1);
+          } else {
+            gameMode = 'drag_racing';
+            raceStartTime = performance.now();
+            raceTitle.textContent = 'GO!';
+            raceTitle.style.color = '#4ade80';
+            raceSubtitle.textContent = 'First to the green finish arch wins!';
+            playTone(880, 0.25, 'sine', 0.12);
+            setTimeout(() => {
+              if (gameMode === 'drag_racing') raceBanner.classList.remove('visible');
+            }, 1100);
+          }
+        }
+      } else if (gameMode === 'drag_racing') {
+        const p1Won = p1.y <= DRAG_FINISH_Y;
+        const p2Won = p2.y <= DRAG_FINISH_Y;
+        if (p1Won || p2Won) {
+          gameMode = 'finished';
+          const elapsed = Number(((performance.now() - raceStartTime) / 1000).toFixed(2));
+          const winner = p1Won && !p2Won ? 'Player 1' : p2Won && !p1Won ? 'Player 2' : 'Tie';
+          if (!records.bestDragTime || elapsed < records.bestDragTime) {
+            records.bestDragTime = elapsed;
+            records.bestDragWinner = winner;
+            saveRecords();
+          }
+          raceTitle.textContent = winner === 'Tie' ? 'Photo Finish Tie!' : `${winner} Wins!`;
+          raceTitle.style.color = p1Won && !p2Won ? '#fb923c' : '#4ade80';
+          raceSubtitle.textContent = `Quarter-mile time: ${elapsed}s`;
+          raceActions.style.display = 'flex';
+          raceBanner.style.borderColor = '#f97316';
+          raceBanner.classList.add('visible');
+          playTone(660, 0.22, 'triangle', 0.12);
+        }
+      } else if (gameMode === 'drift_battle') {
+        driftTimerFrames += 1;
+        if (driftTimerFrames >= 60) {
+          driftTimerFrames = 0;
+          driftTimeLeft -= 1;
+          timerBadge.textContent = `Drift Battle: ${driftTimeLeft}s`;
+          if (driftTimeLeft <= 0) {
+            gameMode = 'finished';
+            timerBadge.classList.remove('visible');
+            const topScore = Math.max(p1.driftScore, p2.driftScore);
+            const winner = p1.driftScore > p2.driftScore ? 'Player 1' : p2.driftScore > p1.driftScore ? 'Player 2' : 'Tie';
+            if (topScore > records.bestDriftScore) {
+              records.bestDriftScore = topScore;
+              records.bestDriftWinner = winner;
+              saveRecords();
+            }
+            raceTitle.textContent = winner === 'Tie' ? 'Drift Battle Tie!' : `${winner} Wins Drift Battle!`;
+            raceTitle.style.color = p1.driftScore >= p2.driftScore ? '#fb923c' : '#4ade80';
+            raceSubtitle.textContent = `P1: ${p1.driftScore} pts · P2: ${p2.driftScore} pts`;
+            raceActions.style.display = 'flex';
+            raceBanner.style.borderColor = '#ec4899';
+            raceBanner.classList.add('visible');
+            playTone(720, 0.25, 'triangle', 0.12);
+          }
+        }
+      }
+    }
+
+    function updatePhysics() {
+      frameTick += 1;
+      updateModeState();
+      updateTraffic();
+      updatePolice();
+
+      if (gameMode !== 'drag_countdown') {
+        updateCarPhysics(p1, p1Keys);
+        updateCarPhysics(p2, p2Keys);
+        resolveCarBump();
+      } else {
+        p1.mesh.position.set(p1.x, 0, p1.y);
+        p1.mesh.rotation.y = -p1.angle - Math.PI / 2;
+        p2.mesh.position.set(p2.x, 0, p2.y);
+        p2.mesh.rotation.y = -p2.angle - Math.PI / 2;
+      }
+
+      const pulse = 1 + Math.sin(frameTick * 0.1) * 0.14;
+      for (const m of nosPadMeshes) m.scale.set(pulse, pulse, 1);
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.life -= 1;
+        p.mesh.position.y += 0.35;
+        p.mesh.material.opacity = (p.life / p.maxLife) * 0.75;
+        if (p.life <= 0) {
+          scene.remove(p.mesh);
+          particles.splice(i, 1);
+        }
+      }
+
+      p1DriftEl.textContent = p1.driftScore;
+      p1ComboEl.textContent = `x${p1.combo}`;
+      p1NosEl.textContent = Math.round(p1.nos);
+      p2DriftEl.textContent = p2.driftScore;
+      p2ComboEl.textContent = `x${p2.combo}`;
+      p2NosEl.textContent = Math.round(p2.nos);
+
+      if (gameMode === 'drag_racing' || gameMode === 'drag_countdown') {
+        zoneBadge.textContent = '3D Quarter-Mile PvP Drag Race';
+      } else if (gameMode === 'drift_battle') {
+        zoneBadge.textContent = '3D Tokyo Drift Battle · 30s';
+      } else if (gameMode === 'police_chase') {
+        zoneBadge.textContent = 'Midnight Police Chase · Outrun the Cruisers!';
+      } else {
+        zoneBadge.textContent = '3D Midnight City · 2P Multiplayer';
+      }
+    }
+
+    function drawMiniMap() {
+      const mapSize = 100;
+      const scale = mapSize / WORLD_SIZE;
+      miniCtx.fillStyle = 'rgba(9, 13, 22, 0.92)';
+      miniCtx.fillRect(0, 0, mapSize, mapSize);
+
+      miniCtx.fillStyle = '#f97316';
+      miniCtx.fillRect(DRAG_STRIP.x * scale, DRAG_STRIP.y * scale, DRAG_STRIP.w * scale, DRAG_STRIP.h * scale);
+
+      miniCtx.fillStyle = '#ec4899';
+      miniCtx.fillRect(DRIFT_LOT.x * scale, DRIFT_LOT.y * scale, DRIFT_LOT.w * scale, DRIFT_LOT.h * scale);
+
+      if (gameMode === 'police_chase') {
+        miniCtx.fillStyle = '#3b82f6';
+        policeCars.forEach((pc) => {
+          miniCtx.beginPath();
+          miniCtx.arc(pc.x * scale, pc.y * scale, 3, 0, Math.PI * 2);
+          miniCtx.fill();
+        });
+      }
+
+      miniCtx.fillStyle = p1.bodyColor;
+      miniCtx.beginPath();
+      miniCtx.arc(p1.x * scale, p1.y * scale, 3.5, 0, Math.PI * 2);
+      miniCtx.fill();
+
+      miniCtx.fillStyle = p2.bodyColor;
+      miniCtx.beginPath();
+      miniCtx.arc(p2.x * scale, p2.y * scale, 3.5, 0, Math.PI * 2);
+      miniCtx.fill();
+    }
+
+    function draw() {
+      const midX = (p1.x + p2.x) / 2;
+      const midZ = (p1.y + p2.y) / 2;
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+
+      const shakeAmt = Math.max(p1.shake, p2.shake);
+      const sx = (Math.random() - 0.5) * shakeAmt;
+      const sy = (Math.random() - 0.5) * shakeAmt;
+
+      const camHeight = Math.min(480, 120 + dist * 0.44);
+      const camBack = Math.min(390, 135 + dist * 0.36);
+
+      camShared.position.lerp(new THREE.Vector3(midX + sx, camHeight + sy, midZ + camBack), 0.14);
+      camShared.lookAt(midX, 12, midZ - 24);
+
+      renderer.render(scene, camShared);
+      drawMiniMap();
+    }
+
+    function gameLoop() {
+      updatePhysics();
+      draw();
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function startLoop() {
+      if (animFrameId !== null) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function resetGame() {
+      gameMode = 'free';
+      raceBanner.classList.remove('visible');
+      timerBadge.classList.remove('visible');
+      garageModal.classList.remove('visible');
+      recordsModal.classList.remove('visible');
+      p1.x = 975; p1.y = 1000; p1.vx = 0; p1.vy = 0; p1.zHeight = 0; p1.vz = 0; p1.angle = -Math.PI / 2; p1.nos = 100; p1.driftScore = 0; p1.driftStreak = 0; p1.combo = 1;
+      p2.x = 1025; p2.y = 1000; p2.vx = 0; p2.vy = 0; p2.zHeight = 0; p2.vz = 0; p2.angle = -Math.PI / 2; p2.nos = 100; p2.driftScore = 0; p2.driftStreak = 0; p2.combo = 1;
+      draw();
+    }
+
+    document.querySelectorAll('.swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetCar = btn.dataset.player === '1' ? p1 : p2;
+        const color = btn.dataset.color;
+        if (btn.dataset.type === 'body') {
+          targetCar.bodyColor = color;
+          targetCar.bodyMat.color.set(color);
+        } else {
+          targetCar.glowColor = color;
+          targetCar.glowMat.color.set(color);
+        }
+      });
+    });
+
+    garageBtn.addEventListener('click', () => {
+      recordsModal.classList.remove('visible');
+      garageModal.classList.toggle('visible');
+    });
+    closeGarageBtn.addEventListener('click', () => garageModal.classList.remove('visible'));
+
+    recordsBtn.addEventListener('click', () => {
+      garageModal.classList.remove('visible');
+      updateRecordsUI();
+      recordsModal.classList.toggle('visible');
+    });
+    closeRecordsBtn.addEventListener('click', () => recordsModal.classList.remove('visible'));
+
+    window.addEventListener('keydown', (e) => {
+      let handled = true;
+      if (e.key === 'w' || e.key === 'W') p1Keys.up = true;
+      else if (e.key === 's' || e.key === 'S') p1Keys.down = true;
+      else if (e.key === 'a' || e.key === 'A') p1Keys.left = true;
+      else if (e.key === 'd' || e.key === 'D') p1Keys.right = true;
+      else if (e.key === ' ') p1Keys.drift = true;
+      else if (e.key === 'Shift') p1Keys.nos = true;
+      else if (e.key === 'ArrowUp') p2Keys.up = true;
+      else if (e.key === 'ArrowDown') p2Keys.down = true;
+      else if (e.key === 'ArrowLeft') p2Keys.left = true;
+      else if (e.key === 'ArrowRight') p2Keys.right = true;
+      else if (e.key === '/' || e.key === '.') p2Keys.drift = true;
+      else if (e.key === 'Enter') p2Keys.nos = true;
+      else handled = false;
+      if (handled) e.preventDefault();
+    });
+
+    window.addEventListener('keyup', (e) => {
+      if (e.key === 'w' || e.key === 'W') p1Keys.up = false;
+      else if (e.key === 's' || e.key === 'S') p1Keys.down = false;
+      else if (e.key === 'a' || e.key === 'A') p1Keys.left = false;
+      else if (e.key === 'd' || e.key === 'D') p1Keys.right = false;
+      else if (e.key === ' ') p1Keys.drift = false;
+      else if (e.key === 'Shift') p1Keys.nos = false;
+      else if (e.key === 'ArrowUp') p2Keys.up = false;
+      else if (e.key === 'ArrowDown') p2Keys.down = false;
+      else if (e.key === 'ArrowLeft') p2Keys.left = false;
+      else if (e.key === 'ArrowRight') p2Keys.right = false;
+      else if (e.key === '/' || e.key === '.') p2Keys.drift = false;
+      else if (e.key === 'Enter') p2Keys.nos = false;
+    });
+
+    function bindHoldButton(btnId, actionKey) {
+      const el = document.getElementById(btnId);
+      const getTarget = () => (touchTarget === 'P1' ? p1Keys : p2Keys);
+      const start = (e) => {
+        e.preventDefault();
+        getTarget()[actionKey] = true;
+        el.classList.add('active');
+      };
+      const end = () => {
+        p1Keys[actionKey] = false;
+        p2Keys[actionKey] = false;
+        el.classList.remove('active');
+      };
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', end);
+      el.addEventListener('pointerleave', end);
+      el.addEventListener('pointercancel', end);
+    }
+
+    bindHoldButton('btnLeft', 'left');
+    bindHoldButton('btnRight', 'right');
+    bindHoldButton('btnGas', 'up');
+    bindHoldButton('btnBrake', 'down');
+    bindHoldButton('btnDrift', 'drift');
+    bindHoldButton('btnNos', 'nos');
+
+    touchPlayerBtn.addEventListener('click', () => {
+      touchTarget = touchTarget === 'P1' ? 'P2' : 'P1';
+      touchPlayerBtn.textContent = `Touch: ${touchTarget}`;
+    });
+
+    dragRaceBtn.addEventListener('click', startPvpDragRace);
+    driftBattleBtn.addEventListener('click', startPvpDriftBattle);
+    policeBtn.addEventListener('click', togglePoliceChase);
+    rematchBtn.addEventListener('click', () => {
+      if (lastEventMode === 'drift') startPvpDriftBattle();
+      else startPvpDragRace();
+    });
+    freeRoamBtn.addEventListener('click', exitToFreeRoam);
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? 'Sound: On' : 'Sound: Off';
+    });
+
+    resetBtn.addEventListener('click', resetGame);
+    window.addEventListener('resize', resizeCanvas);
+
+    // --- ONLINE MULTIPLAYER WEBSOCKET CLIENT ---
+    const onlineBtn = document.getElementById('onlineBtn');
+    const onlineModal = document.getElementById('onlineModal');
+    const onlineStatus = document.getElementById('onlineStatus');
+    const createRoomBtn = document.getElementById('createRoomBtn');
+    const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const roomCodeInput = document.getElementById('roomCodeInput');
+    const closeOnlineBtn = document.getElementById('closeOnlineBtn');
+
+    let ws = null;
+    let onlineRole = null; // 'P1' or 'P2' when connected online
+
+    function connectWebSocket(onOpenAction) {
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      try {
+        if (ws && ws.readyState === 1) {
+          onOpenAction();
+          return;
+        }
+        ws = new WebSocket(`${proto}//${location.host}`);
+        ws.onopen = () => onOpenAction();
+        ws.onerror = () => {
+          onlineStatus.textContent = 'Server not reachable. Run npm start to host online.';
+        };
+        ws.onmessage = (event) => {
+          let msg;
+          try { msg = JSON.parse(event.data); } catch { return; }
+          if (msg.type === 'room_joined') {
+            onlineRole = msg.playerId;
+            onlineStatus.textContent = `Connected as ${onlineRole} · Room: ${msg.roomCode}`;
+            zoneBadge.textContent = `Online ${onlineRole} · Room ${msg.roomCode}`;
+          } else if (msg.type === 'peer_joined') {
+            onlineStatus.textContent = `Friend joined! Racing live as ${onlineRole}`;
+          } else if (msg.type === 'peer_left') {
+            onlineStatus.textContent = 'Friend disconnected from room.';
+          } else if (msg.type === 'error') {
+            onlineStatus.textContent = msg.message;
+          } else if (msg.type === 'state') {
+            const remote = msg.playerId === 'P1' ? p1 : p2;
+            remote.x = msg.x;
+            remote.y = msg.y;
+            remote.zHeight = msg.zHeight || 0;
+            remote.angle = msg.angle;
+            remote.vx = msg.vx;
+            remote.vy = msg.vy;
+            remote.nos = msg.nos;
+            remote.driftScore = msg.driftScore;
+            remote.combo = msg.combo;
+            remote.mesh.position.set(remote.x, remote.zHeight, remote.y);
+            remote.mesh.rotation.y = -remote.angle - Math.PI / 2;
+            if (msg.bodyColor && msg.bodyColor !== remote.bodyColor) {
+              remote.bodyColor = msg.bodyColor;
+              remote.bodyMat.color.set(msg.bodyColor);
+            }
+            if (msg.glowColor && msg.glowColor !== remote.glowColor) {
+              remote.glowColor = msg.glowColor;
+              remote.glowMat.color.set(msg.glowColor);
+            }
+          } else if (msg.type === 'mode_sync') {
+            if (msg.mode === 'drag') startPvpDragRace(false);
+            else if (msg.mode === 'drift') startPvpDriftBattle(false);
+          }
+        };
+      } catch (e) {
+        onlineStatus.textContent = 'Could not connect to multiplayer server.';
+      }
+    }
+
+    onlineBtn.addEventListener('click', () => {
+      garageModal.classList.remove('visible');
+      recordsModal.classList.remove('visible');
+      onlineModal.classList.toggle('visible');
+    });
+    closeOnlineBtn.addEventListener('click', () => onlineModal.classList.remove('visible'));
+    createRoomBtn.addEventListener('click', () => {
+      onlineStatus.textContent = 'Creating room...';
+      connectWebSocket(() => ws.send(JSON.stringify({ type: 'create_room' })));
+    });
+    joinRoomBtn.addEventListener('click', () => {
+      const code = roomCodeInput.value.trim().toUpperCase();
+      if (!code) { onlineStatus.textContent = 'Enter a 4-letter Room Code.'; return; }
+      onlineStatus.textContent = `Joining ${code}...`;
+      connectWebSocket(() => ws.send(JSON.stringify({ type: 'join_room', roomCode: code })));
+    });
+
+    const origUpdatePhysics = updatePhysics;
+    updatePhysics = function() {
+      origUpdatePhysics();
+      if (ws && ws.readyState === 1 && onlineRole) {
+        const localCar = onlineRole === 'P1' ? p1 : p2;
+        ws.send(JSON.stringify({
+          type: 'state',
+          playerId: onlineRole,
+          x: localCar.x,
+          y: localCar.y,
+          zHeight: localCar.zHeight,
+          angle: localCar.angle,
+          vx: localCar.vx,
+          vy: localCar.vy,
+          nos: localCar.nos,
+          driftScore: localCar.driftScore,
+          combo: localCar.combo,
+          bodyColor: localCar.bodyColor,
+          glowColor: localCar.glowColor
+        }));
+      }
+    };
+
+    window.onload = () => {
+      resizeCanvas();
+      startLoop();
+    };
+  </script>
+</body>
+</html>
