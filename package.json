@@ -1,0 +1,13 @@
+{
+  "name": "midnight-drift-drag-3d",
+  "version": "1.0.0",
+  "description": "Online 3D multiplayer open-world drag & drift racing game",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ws": "^8.18.0"
+  }
+}
